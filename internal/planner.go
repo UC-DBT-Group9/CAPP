@@ -21,8 +21,15 @@ func NewPlanner(coord *KVServer, policy PlanPolicy) *Planner {
 	return &Planner{coord: coord, policy: policy, Rates: DefaultRates()}
 }
 
-func (p *Planner) Plan(logical LogicalPlanNode) (PhysicalPlanNode, error) {
-	switch p.policy {
+// Plan lowers a logical plan to a physical one using the planner's policy.
+// An optional policy overrides it for this call, so experiments can run the
+// same query under several policies with one planner.
+func (p *Planner) Plan(logical LogicalPlanNode, policy ...PlanPolicy) (PhysicalPlanNode, error) {
+	pol := p.policy
+	if len(policy) > 0 {
+		pol = policy[0]
+	}
+	switch pol {
 	case NeverPushdown:
 		return lowerPhysical(logical, p.coord, false)
 	case AlwaysPushdown:
@@ -30,7 +37,7 @@ func (p *Planner) Plan(logical LogicalPlanNode) (PhysicalPlanNode, error) {
 	case CAPP:
 		return p.planCAPP(logical)
 	default:
-		return nil, fmt.Errorf("unknown planning policy %q", p.policy)
+		return nil, fmt.Errorf("unknown planning policy %q", pol)
 	}
 }
 
